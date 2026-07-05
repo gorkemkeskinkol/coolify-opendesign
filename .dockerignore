@@ -1,0 +1,11 @@
+# The Open Design source is cloned inside the Docker build (stage 0), so nothing
+# from this repo needs to enter the build context except the build files.
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+docker-compose.yml
+README.md
+*.md
+node_modules

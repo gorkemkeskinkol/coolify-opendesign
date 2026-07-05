@@ -1,0 +1,70 @@
+services:
+  open-design:
+    container_name: open-design
+    # Coolify builds from this Dockerfile. To pin a different Open Design
+    # release, override the build arg (see Dockerfile: OPEN_DESIGN_REF).
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        OPEN_DESIGN_REF: ${OPEN_DESIGN_REF:-open-design-v0.13.0}
+    restart: always
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=192}
+      OD_BIND_HOST: 0.0.0.0
+      OD_PORT: "7456"
+
+      # --- OpenRouter BYOK for OpenCode ---
+      # The daemon passes this env through to the `opencode` subprocess.
+      # OpenCode auto-loads the OpenRouter provider from it (models.dev catalog);
+      # the model is then selectable inside the Open Design UI.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?set OPENROUTER_API_KEY in Coolify env}
+
+      # --- Auth: Coolify's reverse proxy handles auth/domain, so daemon-side
+      # bearer enforcement is disabled. Only safe because the daemon is reached
+      # strictly through Coolify's authenticated proxy. If you'd rather use a
+      # token, unset this and set OD_API_TOKEN instead.
+      OD_DISABLE_API_AUTH: ${OD_DISABLE_API_AUTH:-1}
+      OD_API_TOKEN: ${OD_API_TOKEN:-}
+
+      # Browser origins allowed to call /api. Set to your Coolify domain.
+      OD_ALLOWED_ORIGINS: ${OD_ALLOWED_ORIGINS:-}
+
+      # Optional Codex sandbox override (unused with OpenCode; kept for parity).
+      OD_CODEX_SANDBOX: ${OD_CODEX_SANDBOX:-}
+    expose:
+      - "7456"
+    ports:
+      # Coolify's proxy (Traefik) targets the container; publishing to loopback
+      # keeps it off the public interface. Coolify's magic env / labels handle
+      # domain routing. Override the host port with OPEN_DESIGN_PORT if needed.
+      - "127.0.0.1:${OPEN_DESIGN_PORT:-7456}:7456"
+    volumes:
+      # Persistent Open Design workspace/state (OD_DATA_DIR=/app/.od).
+      - open_design_data:/app/.od
+      # OpenCode CLI config/state/auth lives under HOME.
+      - open_design_home:/home/open-design
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${OPEN_DESIGN_MEM_LIMIT:-1g}
+    pids_limit: 512
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:7456/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  open_design_data:
+  open_design_home:
