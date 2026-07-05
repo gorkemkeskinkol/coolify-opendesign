@@ -45,9 +45,11 @@ services:
       - open_design_data:/app/.od
       # OpenCode CLI config/state/auth lives under HOME.
       - open_design_home:/home/open-design
-    read_only: true
-    tmpfs:
-      - /tmp
+    # read_only + tmpfs temporarily disabled — re-enable after Coolify behavior
+    # is verified.
+    # read_only: true
+    # tmpfs:
+    #   - /tmp
     security_opt:
       - no-new-privileges:true
     mem_limit: ${OPEN_DESIGN_MEM_LIMIT:-1g}
